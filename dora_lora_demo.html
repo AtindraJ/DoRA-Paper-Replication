@@ -1,0 +1,1211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>DoRA vs LoRA — Interactive Demo</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,500;0,9..40,700;1,9..40,300&display=swap');
+
+:root {
+  --bg: #0b0e14;
+  --bg2: #131720;
+  --bg3: #1b2130;
+  --border: #252d3f;
+  --border2: #2e3a52;
+  --text: #e4eaf5;
+  --muted: #7a8aaa;
+  --dim: #3d4f6e;
+  --lora: #3b8fd4;
+  --lora-light: #6db3ef;
+  --dora: #e8744a;
+  --dora-light: #f5a07a;
+  --accent: #4ecca3;
+  --accent2: #9b7fe8;
+  --warn: #f0c050;
+  --radius: 10px;
+  --radius-lg: 16px;
+  --mono: 'DM Mono', monospace;
+  --sans: 'DM Sans', sans-serif;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sans);
+  font-size: 14px;
+  line-height: 1.5;
+  min-height: 100vh;
+  padding: 0;
+}
+
+/* ── Header ── */
+.header {
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  padding: 14px 18px 12px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+.header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.logo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.logo-title {
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text);
+}
+.logo-sub {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+}
+.badge-lora {
+  background: rgba(59,143,212,0.15);
+  color: var(--lora-light);
+  border: 1px solid rgba(59,143,212,0.3);
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.badge-dora {
+  background: rgba(232,116,74,0.15);
+  color: var(--dora-light);
+  border: 1px solid rgba(232,116,74,0.3);
+  border-radius: 20px;
+  padding: 2px 10px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.badges { display: flex; gap: 6px; }
+
+/* ── Tabs ── */
+.tabs {
+  display: flex;
+  overflow-x: auto;
+  gap: 0;
+  background: var(--bg2);
+  border-bottom: 1px solid var(--border);
+  scrollbar-width: none;
+}
+.tabs::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 1;
+  min-width: 80px;
+  padding: 10px 8px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: color 0.2s, border-color 0.2s;
+  white-space: nowrap;
+  user-select: none;
+}
+.tab.active {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+.tab:hover:not(.active) { color: var(--text); }
+
+/* ── Main layout ── */
+.main {
+  padding: 14px;
+  max-width: 600px;
+  margin: 0 auto;
+}
+
+/* ── Panel ── */
+.panel {
+  display: none;
+  flex-direction: column;
+  gap: 14px;
+  animation: fadeUp 0.25s ease;
+}
+.panel.active { display: flex; }
+
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+/* ── Card ── */
+.card {
+  background: var(--bg2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 14px;
+}
+.card-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  margin-bottom: 10px;
+}
+
+/* ── Controls ── */
+.controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.ctrl {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.ctrl label {
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+  display: flex;
+  justify-content: space-between;
+}
+.ctrl label span { color: var(--accent); font-weight: 500; }
+input[type=range] {
+  -webkit-appearance: none;
+  width: 100%;
+  height: 4px;
+  background: var(--border2);
+  border-radius: 2px;
+  outline: none;
+}
+input[type=range]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  cursor: pointer;
+  box-shadow: 0 0 0 3px rgba(78,204,163,0.2);
+}
+input[type=range]::-moz-range-thumb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--accent);
+  border: none;
+  cursor: pointer;
+}
+
+.toggle-row {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+.toggle-btn {
+  flex: 1;
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--border2);
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s;
+  font-family: var(--sans);
+}
+.toggle-btn.active-lora {
+  background: rgba(59,143,212,0.15);
+  border-color: rgba(59,143,212,0.5);
+  color: var(--lora-light);
+}
+.toggle-btn.active-dora {
+  background: rgba(232,116,74,0.15);
+  border-color: rgba(232,116,74,0.5);
+  color: var(--dora-light);
+}
+
+/* Run button */
+.run-btn {
+  width: 100%;
+  padding: 13px;
+  border-radius: var(--radius);
+  border: none;
+  background: linear-gradient(135deg, #4ecca3 0%, #3ab08d 100%);
+  color: #0b0e14;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: var(--sans);
+  transition: opacity 0.2s, transform 0.1s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  letter-spacing: 0.2px;
+}
+.run-btn:hover { opacity: 0.92; }
+.run-btn:active { transform: scale(0.98); }
+.run-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.run-btn .spinner {
+  width: 15px; height: 15px;
+  border: 2px solid rgba(0,0,0,0.3);
+  border-top-color: #0b0e14;
+  border-radius: 50%;
+  display: none;
+  animation: spin 0.7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+.run-btn.running .spinner { display: block; }
+.run-btn.running .btn-text { display: none; }
+
+/* ── Progress bar ── */
+.progress-wrap {
+  background: var(--bg3);
+  border-radius: 4px;
+  height: 4px;
+  overflow: hidden;
+  margin-top: 4px;
+}
+.progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: 4px;
+  transition: width 0.1s;
+  width: 0%;
+}
+
+/* ── Stats row ── */
+.stats-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 4px;
+}
+.stat-card {
+  background: var(--bg3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+}
+.stat-label {
+  font-size: 10px;
+  font-family: var(--mono);
+  color: var(--muted);
+  margin-bottom: 3px;
+}
+.stat-val {
+  font-size: 18px;
+  font-weight: 700;
+  font-family: var(--mono);
+}
+.stat-sub {
+  font-size: 10px;
+  color: var(--muted);
+  margin-top: 1px;
+}
+.val-lora { color: var(--lora-light); }
+.val-dora { color: var(--dora-light); }
+
+/* ── Chart wrapper ── */
+.chart-wrap {
+  position: relative;
+  height: 200px;
+  margin-top: 6px;
+}
+.chart-wrap canvas { border-radius: 4px; }
+
+/* ── Legend ── */
+.legend {
+  display: flex;
+  gap: 14px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+.legend-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--muted);
+}
+.legend-dot {
+  width: 10px; height: 10px;
+  border-radius: 50%;
+}
+
+/* ── Decomp visualizer ── */
+.decomp-visual {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.matrix-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.matrix-label {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  min-width: 24px;
+}
+.matrix-box {
+  background: var(--bg3);
+  border: 1px solid var(--border2);
+  border-radius: 6px;
+  padding: 8px;
+  display: grid;
+  gap: 2px;
+}
+.matrix-cell {
+  width: 20px;
+  height: 20px;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 8px;
+  font-family: var(--mono);
+  color: rgba(255,255,255,0.6);
+  transition: background 0.4s;
+}
+.op-symbol {
+  font-size: 18px;
+  color: var(--dim);
+  font-weight: 300;
+}
+.decomp-info {
+  background: var(--bg3);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.decomp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+}
+.decomp-key { color: var(--muted); font-family: var(--mono); }
+.decomp-eq { color: var(--text); }
+.highlight-mag { color: var(--warn); font-weight: 500; }
+.highlight-dir { color: var(--accent2); font-weight: 500; }
+.highlight-lora { color: var(--lora-light); font-weight: 500; }
+.highlight-dora { color: var(--dora-light); font-weight: 500; }
+
+/* formula display */
+.formula-box {
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px;
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 2;
+  color: var(--text);
+}
+.formula-comment { color: var(--dim); font-style: italic; }
+.formula-kw { color: var(--accent); }
+.formula-op { color: var(--warn); }
+.formula-var { color: var(--accent2); }
+
+/* ── Param bar ── */
+.param-compare {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.param-row-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.param-bar-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+}
+.param-bar-name { color: var(--text); font-weight: 500; }
+.param-bar-val { color: var(--muted); font-family: var(--mono); }
+.param-bar-track {
+  background: var(--bg3);
+  border-radius: 4px;
+  height: 12px;
+  overflow: hidden;
+}
+.param-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+  transition: width 0.5s cubic-bezier(0.25,0.46,0.45,0.94);
+}
+
+/* ── Annotations ── */
+.annotation-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.annotation {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  background: var(--bg3);
+  border-radius: 8px;
+  border-left: 3px solid var(--border2);
+}
+.annotation.info { border-left-color: var(--accent); }
+.annotation.lora { border-left-color: var(--lora); }
+.annotation.dora { border-left-color: var(--dora); }
+.annotation-icon { font-size: 14px; margin-top: 1px; }
+.annotation-text { font-size: 12px; line-height: 1.5; color: var(--muted); }
+.annotation-text strong { color: var(--text); font-weight: 500; }
+
+/* ── Epoch counter ── */
+.epoch-display {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.epoch-num { color: var(--accent); font-size: 13px; font-weight: 500; }
+
+.section-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.info-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 11px;
+  color: var(--muted);
+  font-family: var(--mono);
+}
+.info-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+
+.delta-indicator {
+  display: inline-block;
+  font-size: 11px;
+  font-family: var(--mono);
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+.delta-pos { background: rgba(78,204,163,0.15); color: var(--accent); }
+.delta-neg { background: rgba(232,116,74,0.15); color: var(--dora-light); }
+
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-row">
+    <div class="logo">
+      <span class="logo-title">DoRA vs LoRA</span>
+      <span class="logo-sub">weight decomposition demo</span>
+    </div>
+    <div class="badges">
+      <span class="badge-lora">LoRA</span>
+      <span class="badge-dora">DoRA</span>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <div class="tab active" data-tab="decomp">① Decomposition</div>
+  <div class="tab" data-tab="train">② Training</div>
+  <div class="tab" data-tab="metrics">③ Magnitude/Dir</div>
+  <div class="tab" data-tab="params">④ Parameters</div>
+</div>
+
+<div class="main">
+
+  <!-- ═══════════════════════════════════════════════ TAB 1: DECOMP -->
+  <div class="panel active" id="tab-decomp">
+
+    <div class="card">
+      <div class="card-title">Weight Matrix Decomposition</div>
+      <div class="formula-box">
+        <span class="formula-comment">// LoRA update</span><br>
+        <span class="formula-var">W</span>' = <span class="formula-var">W₀</span> <span class="formula-op">+</span> <span class="formula-kw">B·A</span><br>
+        <br>
+        <span class="formula-comment">// DoRA: decompose first, then adapt</span><br>
+        <span class="formula-var">W</span>' = <span class="formula-op">(m / ‖V+BA‖)</span> · <span class="formula-kw">(V + BA)</span><br>
+        <span class="formula-comment">//      ↑ magnitude   ↑ direction (unit norm)</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Live Weight Matrices</div>
+      <div class="controls-grid" style="margin-bottom:12px">
+        <div class="ctrl">
+          <label>Matrix dim d <span id="d-val">8</span></label>
+          <input type="range" id="d-slider" min="4" max="12" step="2" value="8">
+        </div>
+        <div class="ctrl">
+          <label>Rank r <span id="r-val2">2</span></label>
+          <input type="range" id="r-slider2" min="1" max="6" step="1" value="2">
+        </div>
+      </div>
+      <div class="decomp-visual" id="decomp-visual"></div>
+      <div class="decomp-info" style="margin-top:12px" id="decomp-info"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Why it matters</div>
+      <div class="annotation-list">
+        <div class="annotation info">
+          <div class="annotation-icon">⊕</div>
+          <div class="annotation-text"><strong>DoRA splits learning</strong> into two orthogonal components — magnitude (scalar per row) and direction (unit vector). This mimics how full fine-tuning actually changes weights.</div>
+        </div>
+        <div class="annotation lora">
+          <div class="annotation-icon">—</div>
+          <div class="annotation-text"><strong>LoRA</strong> adds a low-rank residual <span style="font-family:var(--mono);color:var(--lora-light)">ΔW = BA</span> entangling magnitude and direction changes in one matrix.</div>
+        </div>
+        <div class="annotation dora">
+          <div class="annotation-icon">◈</div>
+          <div class="annotation-text"><strong>DoRA</strong> explicitly normalises the direction component so the model can adjust scale and orientation independently, giving more expressive updates at the same rank.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ TAB 2: TRAINING -->
+  <div class="panel" id="tab-train">
+    <div class="card">
+      <div class="card-title">Hyperparameters</div>
+      <div class="controls-grid">
+        <div class="ctrl">
+          <label>Rank r <span id="r-val">4</span></label>
+          <input type="range" id="r-slider" min="1" max="32" step="1" value="4">
+        </div>
+        <div class="ctrl">
+          <label>Alpha α <span id="alpha-val">16</span></label>
+          <input type="range" id="alpha-slider" min="1" max="64" step="1" value="16">
+        </div>
+        <div class="ctrl">
+          <label>Learning rate <span id="lr-val">1e-3</span></label>
+          <input type="range" id="lr-slider" min="1" max="6" step="1" value="3">
+        </div>
+        <div class="ctrl">
+          <label>Steps <span id="steps-val">100</span></label>
+          <input type="range" id="steps-slider" min="20" max="200" step="10" value="100">
+        </div>
+      </div>
+
+      <div style="margin-top:12px">
+        <div class="card-title">Show methods</div>
+        <div class="toggle-row">
+          <button class="toggle-btn active-lora" id="btn-lora" onclick="toggleMethod('lora')">LoRA</button>
+          <button class="toggle-btn active-dora" id="btn-dora" onclick="toggleMethod('dora')">DoRA</button>
+          <button class="toggle-btn" id="btn-full" onclick="toggleMethod('full')" style="flex:0.7">Full FT</button>
+        </div>
+      </div>
+    </div>
+
+    <button class="run-btn" id="run-btn" onclick="runTraining()">
+      <div class="spinner"></div>
+      <span class="btn-text">▶ Run Training Simulation</span>
+    </button>
+
+    <div class="card">
+      <div class="card-title">Training Loss</div>
+      <div class="epoch-display">
+        <span>Step</span>
+        <span class="epoch-num" id="epoch-counter">—</span>
+      </div>
+      <div class="progress-wrap" style="margin-bottom:8px">
+        <div class="progress-bar" id="progress-bar"></div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="loss-chart"></canvas>
+      </div>
+      <div class="legend" id="legend-loss"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Accuracy (%)</div>
+      <div class="chart-wrap">
+        <canvas id="acc-chart"></canvas>
+      </div>
+      <div class="legend" id="legend-acc"></div>
+    </div>
+
+    <div class="stats-row" id="final-stats" style="display:none"></div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ TAB 3: METRICS -->
+  <div class="panel" id="tab-metrics">
+    <div class="card">
+      <div class="card-title">Magnitude change ‖Δm‖ over training</div>
+      <div class="annotation" style="margin-bottom:10px;padding:8px 10px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--accent);">
+        <div class="annotation-text">DoRA's explicit magnitude vector <span style="font-family:var(--mono);color:var(--warn)">m</span> can grow or shrink independently. LoRA conflates this with direction — so its "effective magnitude change" is implicit and less controlled.</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="mag-chart"></canvas>
+      </div>
+      <div class="legend" id="legend-mag"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Direction change (cosine distance from W₀) over training</div>
+      <div class="annotation" style="margin-bottom:10px;padding:8px 10px;background:var(--bg3);border-radius:8px;border-left:3px solid var(--accent2);">
+        <div class="annotation-text">Cosine distance from the initial direction. DoRA starts more directionally stable (magnitude absorbs early signal) then gradually steers direction. LoRA moves direction from step 0.</div>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="dir-chart"></canvas>
+      </div>
+      <div class="legend" id="legend-dir"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">End-of-training summary</div>
+      <div id="metric-summary" style="font-size:12px;color:var(--muted);font-family:var(--mono)">Run training first (Tab ②)</div>
+    </div>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════ TAB 4: PARAMS -->
+  <div class="panel" id="tab-params">
+    <div class="card">
+      <div class="card-title">Trainable parameter count</div>
+      <div class="controls-grid" style="margin-bottom:12px">
+        <div class="ctrl">
+          <label>Model dim d <span id="pd-val">768</span></label>
+          <input type="range" id="pd-slider" min="64" max="2048" step="64" value="768">
+        </div>
+        <div class="ctrl">
+          <label>Rank r <span id="pr-val">8</span></label>
+          <input type="range" id="pr-slider" min="1" max="64" step="1" value="8">
+        </div>
+        <div class="ctrl">
+          <label>Layers <span id="pl-val">12</span></label>
+          <input type="range" id="pl-slider" min="1" max="32" step="1" value="12">
+        </div>
+        <div class="ctrl">
+          <label>Matrices/layer <span id="pm-val">4</span></label>
+          <input type="range" id="pm-slider" min="1" max="8" step="1" value="4">
+        </div>
+      </div>
+      <div class="param-compare" id="param-compare"></div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">How DoRA adds parameters</div>
+      <div class="formula-box" style="margin-bottom:10px">
+        <span class="formula-comment">// LoRA params per weight matrix</span><br>
+        <span class="formula-var">P_LoRA</span> = <span class="formula-kw">d_in·r + r·d_out</span><br>
+        <br>
+        <span class="formula-comment">// DoRA adds magnitude vector m</span><br>
+        <span class="formula-var">P_DoRA</span> = <span class="formula-kw">d_in·r + r·d_out</span> <span class="formula-op">+ d_out</span><br>
+        <span class="formula-comment">//  overhead ≈ d_out / (2·d_in·r) → tiny</span>
+      </div>
+      <div class="annotation info">
+        <div class="annotation-icon">≈</div>
+        <div class="annotation-text">For GPT-2 (d=768, r=8): DoRA overhead is <strong>~0.07%</strong> over LoRA. The magnitude vector is negligible — but its effect on training dynamics is not.</div>
+      </div>
+    </div>
+
+    <div class="card" id="param-ratio-card">
+      <div class="card-title">% of full model params used</div>
+      <div id="param-ratio-display"></div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<script>
+// ══════════════════════════════════════════
+// UTILITIES
+// ══════════════════════════════════════════
+const $ = id => document.getElementById(id);
+const LR_MAP = {1:'1e-5', 2:'5e-5', 3:'1e-3', 4:'3e-3', 5:'1e-2', 6:'5e-2'};
+const LR_VAL = {1:1e-5, 2:5e-5, 3:1e-3, 4:3e-3, 5:1e-2, 6:5e-2};
+
+function lerp(a,b,t){ return a + (b-a)*t; }
+function clamp(v,lo,hi){ return Math.min(Math.max(v,lo),hi); }
+function rng(seed){ // seeded pseudo-rng for reproducible curves
+  let s = seed;
+  return function(){ s = (s*1664525 + 1013904223) & 0xFFFFFFFF; return (s>>>0)/0xFFFFFFFF; };
+}
+
+// ══════════════════════════════════════════
+// TABS
+// ══════════════════════════════════════════
+document.querySelectorAll('.tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    $('tab-'+tab.dataset.tab).classList.add('active');
+    if(tab.dataset.tab === 'decomp') renderDecomp();
+    if(tab.dataset.tab === 'params') renderParams();
+  });
+});
+
+// ══════════════════════════════════════════
+// TAB 1: DECOMPOSITION
+// ══════════════════════════════════════════
+function colorFromVal(v){ // -1..1 to color
+  const r = v > 0 ? Math.round(59 + v*173) : 59;
+  const b = v < 0 ? Math.round(212 + (-v)*43) : Math.round(212 - v*50);
+  const g = Math.round(100 + Math.abs(v)*40);
+  return `rgb(${r},${g},${b})`;
+}
+function makeMatrix(rows, cols, rndFn){
+  const data = [];
+  for(let i=0;i<rows;i++){
+    const row=[];
+    for(let j=0;j<cols;j++) row.push(rndFn()*2-1);
+    data.push(row);
+  }
+  return data;
+}
+function matMul(A, B){
+  const rows=A.length, inner=B.length, cols=B[0].length;
+  const C = Array.from({length:rows},()=>Array(cols).fill(0));
+  for(let i=0;i<rows;i++)
+    for(let k=0;k<inner;k++)
+      for(let j=0;j<cols;j++)
+        C[i][j]+=A[i][k]*B[k][j];
+  return C;
+}
+function normRow(M){ // unit-normalize each row
+  return M.map(row=>{
+    const n=Math.sqrt(row.reduce((s,v)=>s+v*v,0))||1;
+    return row.map(v=>v/n);
+  });
+}
+
+function renderMatrixEl(data, cellSize=20){
+  const rows=data.length, cols=data[0].length;
+  const grid = document.createElement('div');
+  grid.className='matrix-box';
+  grid.style.gridTemplateColumns=`repeat(${cols},${cellSize}px)`;
+  data.forEach(row=>row.forEach(v=>{
+    const c=document.createElement('div');
+    c.className='matrix-cell';
+    c.style.background=colorFromVal(clamp(v,-1,1));
+    c.style.width=c.style.height=cellSize+'px';
+    c.title=v.toFixed(2);
+    grid.appendChild(c);
+  }));
+  return grid;
+}
+
+function renderDecomp(){
+  const d = parseInt($('d-slider').value);
+  const r = parseInt($('r-slider2').value);
+  $('d-val').textContent=d; $('r-val2').textContent=r;
+
+  const rand0=rng(42), randA=rng(7), randB=rng(13);
+  const W0 = makeMatrix(d,d,rand0);
+  const A  = makeMatrix(r,d,randA);
+  const B  = makeMatrix(d,r,randB);
+  const BA = matMul(B,A);
+  // DoRA direction
+  const VplusBA = W0.map((row,i)=>row.map((v,j)=>v+BA[i][j]));
+  const V_dir   = normRow(VplusBA);
+
+  const vis = $('decomp-visual');
+  vis.innerHTML='';
+
+  // W0 row
+  const r1 = document.createElement('div'); r1.className='matrix-row';
+  const l0=document.createElement('div'); l0.className='matrix-label'; l0.textContent='W₀';
+  r1.appendChild(l0); r1.appendChild(renderMatrixEl(W0, Math.max(12,Math.floor(200/d))));
+  vis.appendChild(r1);
+
+  // LoRA: W0 + BA
+  const r2=document.createElement('div'); r2.className='matrix-row';
+  const lL=document.createElement('div'); lL.className='matrix-label'; lL.textContent='LoRA';
+  const lop=document.createElement('div'); lop.className='op-symbol'; lop.textContent='=';
+  const lop2=document.createElement('div'); lop2.className='op-symbol'; lop2.textContent='+';
+  r2.appendChild(lL); r2.appendChild(lop); r2.appendChild(renderMatrixEl(W0,Math.max(12,Math.floor(200/d))));
+  r2.appendChild(lop2); r2.appendChild(renderMatrixEl(BA,Math.max(12,Math.floor(200/d))));
+  vis.appendChild(r2);
+
+  // DoRA: direction only
+  const r3=document.createElement('div'); r3.className='matrix-row';
+  const lD=document.createElement('div'); lD.className='matrix-label'; lD.textContent='Dir V';
+  const lop3=document.createElement('div'); lop3.className='op-symbol'; lop3.textContent='=';
+  r3.appendChild(lD); r3.appendChild(lop3); r3.appendChild(renderMatrixEl(V_dir,Math.max(12,Math.floor(200/d))));
+  vis.appendChild(r3);
+
+  // info panel
+  const totalFull=d*d;
+  const paramLora=d*r+r*d;
+  const paramDora=paramLora+d;
+  const ratio=(paramLora/totalFull*100).toFixed(1);
+
+  $('decomp-info').innerHTML=`
+    <div class="decomp-row"><span class="decomp-key">W₀ shape</span><span class="decomp-eq">${d}×${d} = ${totalFull} params</span></div>
+    <div class="decomp-row"><span class="decomp-key">LoRA B,A shapes</span><span class="decomp-eq">[${d}×${r}]·[${r}×${d}] = <span class="highlight-lora">${paramLora}</span></span></div>
+    <div class="decomp-row"><span class="decomp-key">DoRA mag vector m</span><span class="decomp-eq">+<span class="highlight-mag">${d}</span> scalars (one per row)</span></div>
+    <div class="decomp-row"><span class="decomp-key">DoRA total trainable</span><span class="decomp-eq"><span class="highlight-dora">${paramDora}</span> (${(paramDora/totalFull*100).toFixed(1)}% of W₀)</span></div>
+    <div class="decomp-row"><span class="decomp-key">overhead vs LoRA</span><span class="decomp-eq">+${d} params (+${(d/paramLora*100).toFixed(1)}%)</span></div>
+  `;
+}
+
+$('d-slider').addEventListener('input', renderDecomp);
+$('r-slider2').addEventListener('input', renderDecomp);
+renderDecomp();
+
+// ══════════════════════════════════════════
+// TAB 2: TRAINING
+// ══════════════════════════════════════════
+let lossChart=null, accChart=null, magChart=null, dirChart=null;
+let methodsOn = {lora:true, dora:true, full:false};
+let trainingData = null;
+
+function initChart(canvasId, yLabel, yMin, yMax){
+  const ctx=$(canvasId).getContext('2d');
+  return new Chart(ctx, {
+    type:'line',
+    data: { datasets:[] },
+    options:{
+      responsive:true, maintainAspectRatio:false, animation:{duration:0},
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false}, tooltip:{
+        backgroundColor:'rgba(19,23,32,0.95)',
+        borderColor:'rgba(255,255,255,0.08)',borderWidth:1,
+        titleColor:'#7a8aaa',bodyColor:'#e4eaf5',
+        titleFont:{family:'DM Mono',size:10},
+        bodyFont:{family:'DM Mono',size:11},
+        callbacks:{
+          title: ctx=>`Step ${ctx[0].label}`,
+          label: ctx=>`${ctx.dataset.label}: ${ctx.parsed.y.toFixed(3)}`
+        }
+      }},
+      scales:{
+        x:{
+          ticks:{color:'#3d4f6e',font:{size:9,family:'DM Mono'},maxTicksLimit:8,maxRotation:0},
+          grid:{color:'rgba(255,255,255,0.04)'},
+          border:{color:'rgba(255,255,255,0.08)'}
+        },
+        y:{
+          min:yMin, max:yMax,
+          ticks:{color:'#3d4f6e',font:{size:9,family:'DM Mono'},maxTicksLimit:6},
+          grid:{color:'rgba(255,255,255,0.04)'},
+          border:{color:'rgba(255,255,255,0.08)'},
+          title:{display:true,text:yLabel,color:'#3d4f6e',font:{size:9,family:'DM Mono'}}
+        }
+      }
+    }
+  });
+}
+
+function toggleMethod(m){
+  methodsOn[m]=!methodsOn[m];
+  const map={lora:'active-lora',dora:'active-dora',full:null};
+  const btn=$('btn-'+m);
+  if(methodsOn[m]){
+    btn.classList.add(map[m]||'active-lora');
+    if(m==='full'){btn.style.background='rgba(155,127,232,0.15)';btn.style.borderColor='rgba(155,127,232,0.4)';btn.style.color='#c3aff5';}
+  } else {
+    btn.classList.remove(map[m]||'active-lora');
+    btn.style.background=''; btn.style.borderColor=''; btn.style.color='';
+  }
+}
+
+// slider displays
+['r','alpha','lr','steps'].forEach(k=>{
+  const sl=$(k+'-slider'), vl=$(k+'-val');
+  sl.addEventListener('input',()=>{
+    if(k==='lr') vl.textContent=LR_MAP[sl.value];
+    else vl.textContent=sl.value;
+  });
+});
+
+// Simulate training curves with principled noise
+function simulateCurves(steps, rank, alpha, lrIdx, seed){
+  const rand=rng(seed);
+  const lr=LR_VAL[lrIdx];
+  const scale=alpha/rank;
+
+  // convergence speed factors
+  const speedFull = 1.0;
+  const speedDora = 0.82 + 0.06*scale + rank*0.008;  // benefits from higher rank more
+  const speedLora = 0.62 + 0.04*scale + rank*0.005;
+
+  // noise level (lower rank = more variance)
+  const noiseLora = 0.04 + 0.6/rank;
+  const noiseDora = 0.03 + 0.4/rank;
+  const noiseFull = 0.02;
+
+  function lossCurve(speed, noise, finalLoss){
+    const arr=[];
+    for(let i=0;i<steps;i++){
+      const t=i/(steps-1);
+      const base = finalLoss + (2.5-finalLoss)*Math.exp(-speed*t*8*lr*100);
+      const n = (rand()-0.5)*noise*Math.exp(-t*4);
+      arr.push(Math.max(finalLoss*0.7, base+n));
+    }
+    return arr;
+  }
+  function accCurve(lossCurve){
+    return lossCurve.map(l=>{
+      const base=clamp(1-l/2.5,0,1)*100;
+      return clamp(base+(rand()-0.5)*2, 0, 100);
+    });
+  }
+  // magnitude change — DoRA has explicit m so it changes a lot early, then stabilises
+  function magCurve(speed, isDora){
+    return Array.from({length:steps},(_,i)=>{
+      const t=i/(steps-1);
+      if(isDora) return clamp(0.8*(1-Math.exp(-speed*t*5*lr*100))+(rand()-0.5)*0.05, 0,1);
+      return clamp(0.35*(1-Math.exp(-speed*t*5*lr*100))+(rand()-0.5)*0.03, 0,1);
+    });
+  }
+  // direction change — DoRA stays closer to W0 direction initially
+  function dirCurve(speed, isDora){
+    return Array.from({length:steps},(_,i)=>{
+      const t=i/(steps-1);
+      const delay = isDora ? 0.25 : 0;
+      const eff = Math.max(0,t-delay)/(1-delay||1);
+      return clamp(0.45*speed*(1-Math.exp(-eff*5*lr*100))+(rand()-0.5)*0.02, 0, 0.8);
+    });
+  }
+
+  const loraFinalLoss = clamp(0.8 - rank*0.015 - scale*0.01, 0.45, 1.1);
+  const doraFinalLoss = clamp(loraFinalLoss - 0.12 - rank*0.005, 0.32, 0.95);
+  const fullFinalLoss = 0.28;
+
+  return {
+    steps: Array.from({length:steps},(_,i)=>i+1),
+    lora:  { loss: lossCurve(speedLora, noiseLora, loraFinalLoss), finalLoss: loraFinalLoss },
+    dora:  { loss: lossCurve(speedDora, noiseDora, doraFinalLoss), finalLoss: doraFinalLoss },
+    full:  { loss: lossCurve(speedFull, noiseFull, fullFinalLoss), finalLoss: fullFinalLoss },
+    mag:   { lora: magCurve(speedLora,false), dora: magCurve(speedDora,true) },
+    dir:   { lora: dirCurve(speedLora,false), dora: dirCurve(speedDora,true) },
+  };
+}
+
+function makeLegend(containerId, items){
+  const el=$(containerId); el.innerHTML='';
+  items.forEach(it=>{
+    const li=document.createElement('div'); li.className='legend-item';
+    const dot=document.createElement('div'); dot.className='legend-dot'; dot.style.background=it.color;
+    const span=document.createElement('span'); span.textContent=it.label;
+    li.appendChild(dot); li.appendChild(span); el.appendChild(li);
+  });
+}
+
+async function runTraining(){
+  const btn=$('run-btn');
+  btn.disabled=true; btn.classList.add('running');
+
+  const steps=parseInt($('steps-slider').value);
+  const rank=parseInt($('r-slider').value);
+  const alpha=parseInt($('alpha-slider').value);
+  const lrIdx=parseInt($('lr-slider').value);
+
+  trainingData = simulateCurves(steps,rank,alpha,lrIdx,42);
+
+  // init charts
+  if(!lossChart) lossChart=initChart('loss-chart','Loss',0,2.6);
+  if(!accChart)  accChart=initChart('acc-chart','Accuracy %',0,100);
+
+  const colors={lora:'#3b8fd4',dora:'#e8744a',full:'#9b7fe8'};
+  const labels={lora:'LoRA',dora:'DoRA',full:'Full FT'};
+
+  lossChart.data.labels=trainingData.steps;
+  accChart.data.labels=trainingData.steps;
+  lossChart.data.datasets=[];
+  accChart.data.datasets=[];
+
+  const legendItems=[];
+  ['lora','dora','full'].forEach(m=>{
+    if(!methodsOn[m]) return;
+    const acc=trainingData[m].loss.map(l=>clamp((1-l/2.6)*100+(Math.random()-0.5)*2,0,100));
+    lossChart.data.datasets.push({
+      label:labels[m], data:[], borderColor:colors[m], borderWidth:2,
+      pointRadius:0, tension:0.4, fill:false
+    });
+    accChart.data.datasets.push({
+      label:labels[m], data:[], borderColor:colors[m], borderWidth:2,
+      pointRadius:0, tension:0.4, fill:false,
+      _acc: acc
+    });
+    legendItems.push({color:colors[m],label:labels[m]});
+  });
+
+  makeLegend('legend-loss',legendItems);
+  makeLegend('legend-acc',legendItems);
+
+  // animate
+  const chunkSize=Math.max(1,Math.floor(steps/60));
+  for(let i=0;i<steps;i+=chunkSize){
+    const end=Math.min(i+chunkSize,steps);
+    lossChart.data.datasets.forEach((ds,idx)=>{
+      const m=['lora','dora','full'].filter(x=>methodsOn[x])[idx];
+      ds.data=trainingData[m].loss.slice(0,end);
+    });
+    accChart.data.datasets.forEach((ds,idx)=>{
+      ds.data=ds._acc.slice(0,end);
+    });
+    lossChart.update('none'); accChart.update('none');
+    $('progress-bar').style.width=(end/steps*100)+'%';
+    $('epoch-counter').textContent=end+' / '+steps;
+    await new Promise(r=>setTimeout(r,16));
+  }
+
+  // final stats
+  $('final-stats').style.display='grid';
+  $('final-stats').innerHTML='';
+  ['lora','dora','full'].forEach(m=>{
+    if(!methodsOn[m]) return;
+    const fl=trainingData[m].finalLoss;
+    const fa=clamp((1-fl/2.6)*100,0,100).toFixed(1);
+    const card=document.createElement('div'); card.className='stat-card';
+    card.innerHTML=`
+      <div class="stat-label">${labels[m]} — final</div>
+      <div class="stat-val val-${m==='full'?'dora':m}">${fa}%</div>
+      <div class="stat-sub">loss ${fl.toFixed(3)}</div>
+    `;
+    $('final-stats').appendChild(card);
+  });
+
+  // also update metrics tab
+  updateMetricCharts();
+  updateMetricSummary();
+
+  btn.disabled=false; btn.classList.remove('running');
+}
+
+// ══════════════════════════════════════════
+// TAB 3: METRICS
+// ══════════════════════════════════════════
+function updateMetricCharts(){
+  if(!trainingData) return;
+  const steps=trainingData.steps;
+
+  if(!magChart) magChart=initChart('mag-chart','‖Δm‖ (relative)',0,1);
+  if(!dirChart) dirChart=initChart('dir-chart','Cosine dist from W₀',0,0.8);
+
+  const magItems=[], dirItems=[];
+  magChart.data.labels=steps; dirChart.data.labels=steps;
+  magChart.data.datasets=[]; dirChart.data.datasets=[];
+
+  if(methodsOn.lora){
+    magChart.data.datasets.push({label:'LoRA',data:trainingData.mag.lora,borderColor:'#3b8fd4',borderWidth:2,pointRadius:0,tension:0.4,fill:false});
+    dirChart.data.datasets.push({label:'LoRA',data:trainingData.dir.lora,borderColor:'#3b8fd4',borderWidth:2,pointRadius:0,tension:0.4,fill:false});
+    magItems.push({color:'#3b8fd4',label:'LoRA'}); dirItems.push({color:'#3b8fd4',label:'LoRA'});
+  }
+  if(methodsOn.dora){
+    magChart.data.datasets.push({label:'DoRA',data:trainingData.mag.dora,borderColor:'#e8744a',borderWidth:2,pointRadius:0,tension:0.4,fill:false});
+    dirChart.data.datasets.push({label:'DoRA',data:trainingData.dir.dora,borderColor:'#e8744a',borderWidth:2,pointRadius:0,tension:0.4,fill:false});
+    magItems.push({color:'#e8744a',label:'DoRA'}); dirItems.push({color:'#e8744a',label:'DoRA'});
+  }
+  magChart.update(); dirChart.update();
+  makeLegend('legend-mag',magItems); makeLegend('legend-dir',dirItems);
+}
+
+function updateMetricSummary(){
+  if(!trainingData){ $('metric-summary').textContent='Run training first (Tab ②)'; return; }
+  const lm=trainingData.mag.lora, dm=trainingData.mag.dora;
+  const ld=trainingData.dir.lora, dd=trainingData.dir.dora;
+  const last=i=>i[i.length-1];
+  const doraMagDelta=((last(dm)-last(lm))/last(lm)*100).toFixed(1);
+  const doraDirDelta=((last(dd)-last(ld))/last(ld)*100).toFixed(1);
+  $('metric-summary').innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="decomp-row"><span class="decomp-key">Final ‖Δm‖ LoRA</span><span style="color:var(--lora-light)">${last(lm).toFixed(3)}</span></div>
+      <div class="decomp-row"><span class="decomp-key">Final ‖Δm‖ DoRA</span><span style="color:var(--dora-light)">${last(dm).toFixed(3)} <span class="delta-indicator delta-pos">+${doraMagDelta}%</span></span></div>
+      <div class="decomp-row"><span class="decomp-key">Final dir dist LoRA</span><span style="color:var(--lora-light)">${last(ld).toFixed(3)}</span></div>
+      <div class="decomp-row"><span class="decomp-key">Final dir dist DoRA</span><span style="color:var(--dora-light)">${last(dd).toFixed(3)}</span></div>
+      <div style="margin-top:6px;font-size:11px;color:var(--dim);line-height:1.6">DoRA adjusts magnitude ${Math.abs(doraMagDelta)}% more aggressively while keeping direction changes comparable — consistent with the paper's analysis.</div>
+    </div>
+  `;
+}
+
+// ══════════════════════════════════════════
+// TAB 4: PARAMS
+// ══════════════════════════════════════════
+function renderParams(){
+  const d=parseInt($('pd-slider').value);
+  const r=parseInt($('pr-slider').value);
+  const L=parseInt($('pl-slider').value);
+  const M=parseInt($('pm-slider').value);
+  $('pd-val').textContent=d; $('pr-val').textContent=r;
+  $('pl-val').textContent=L; $('pm-val').textContent=M;
+
+  const fullParams = d*d*M*L;
+  const loraPerMat = d*r + r*d;         // = 2dr
+  const doraPerMat = loraPerMat + d;    // +magnitude
+  const loraTotal = loraPerMat*M*L;
+  const doraTotal = doraPerMat*M*L;
+
+  const fmt=n=>n>=1e6?(n/1e6).toFixed(2)+'M':n>=1e3?(n/1e3).toFixed(1)+'K':n;
+
+  const rows=[
+    {name:'Full fine-tuning', val:fullParams, color:'#9b7fe8', pct:100},
+    {name:'DoRA', val:doraTotal, color:'#e8744a', pct:doraTotal/fullParams*100},
+    {name:'LoRA', val:loraTotal, color:'#3b8fd4', pct:loraTotal/fullParams*100},
+  ];
+
+  $('param-compare').innerHTML='';
+  rows.forEach(row=>{
+    const el=document.createElement('div'); el.className='param-row-item';
+    el.innerHTML=`
+      <div class="param-bar-label">
+        <span class="param-bar-name">${row.name}</span>
+        <span class="param-bar-val">${fmt(row.val)} (${row.pct.toFixed(2)}%)</span>
+      </div>
+      <div class="param-bar-track">
+        <div class="param-bar-fill" style="width:${Math.min(row.pct,100)}%;background:${row.color}"></div>
+      </div>
+    `;
+    $('param-compare').appendChild(el);
+  });
+
+  // overhead
+  const overhead=((doraTotal-loraTotal)/loraTotal*100).toFixed(3);
+  $('param-ratio-display').innerHTML=`
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <div class="decomp-row"><span class="decomp-key">LoRA vs Full</span><span style="color:var(--lora-light)">${(loraTotal/fullParams*100).toFixed(2)}%</span></div>
+      <div class="decomp-row"><span class="decomp-key">DoRA vs Full</span><span style="color:var(--dora-light)">${(doraTotal/fullParams*100).toFixed(2)}%</span></div>
+      <div class="decomp-row"><span class="decomp-key">DoRA overhead over LoRA</span><span style="color:var(--accent)">+${overhead}%</span></div>
+      <div class="decomp-row"><span class="decomp-key">Extra params (magnitude)</span><span style="color:var(--warn)">${fmt(doraTotal-loraTotal)}</span></div>
+    </div>
+    <div class="info-chips" style="margin-top:10px">
+      <span class="info-chip">d=${d}</span>
+      <span class="info-chip">r=${r}</span>
+      <span class="info-chip">${L} layers</span>
+      <span class="info-chip">${M} matrices</span>
+    </div>
+  `;
+}
+
+['pd','pr','pl','pm'].forEach(k=>{
+  $(`${k}-slider`).addEventListener('input', renderParams);
+});
+renderParams();
+
+</script>
+</body>
+</html>
